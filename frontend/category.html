@@ -1,0 +1,389 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Category - Mini Blog</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <header>
+      <div class="container">
+        <h1>📝 Mini Blog</h1>
+        <nav>
+          <a href="index.html">Home</a>
+          <a href="categories.html">Categories</a>
+          <a href="index.html">← Back to Home</a>
+        </nav>
+      </div>
+    </header>
+
+    <main class="container">
+      <section class="category-page">
+        <div class="category-header">
+          <h1 id="categoryTitle">Category Posts</h1>
+          <div id="categoryStats" class="category-stats"></div>
+        </div>
+
+        <div id="loadingMessage" class="loading">Loading posts...</div>
+        <div id="errorMessage" class="error" style="display: none"></div>
+
+        <div id="postsContainer" class="posts-grid" style="display: none"></div>
+
+        <div id="pagination" class="pagination" style="display: none"></div>
+
+        <div id="noPostsMessage" class="no-posts" style="display: none">
+          <p>No posts found in this category.</p>
+          <a href="index.html" class="btn-primary">Browse All Posts</a>
+        </div>
+      </section>
+    </main>
+
+    <footer>
+      <div class="container">
+        <p>&copy; 2024 Mini Blog. All rights reserved.</p>
+      </div>
+    </footer>
+
+    <script>
+      // API Configuration
+      const API_URL = "http://localhost:3000/api";
+      let currentPage = 1;
+      let currentCategoryId = null;
+      let currentCategoryName = null;
+
+      // Utility Functions
+      function escapeHtml(text) {
+        const div = document.createElement("div");
+        div.textContent = text;
+        return div.innerHTML;
+      }
+
+      function formatDate(dateString) {
+        const options = {
+          year: "numeric",
+          month: "short",
+          day: "numeric",
+          hour: "2-digit",
+          minute: "2-digit",
+        };
+        return new Date(dateString).toLocaleDateString("en-US", options);
+      }
+
+      function truncateText(text, length) {
+        if (text.length <= length) return escapeHtml(text);
+        return escapeHtml(text.substring(0, length)) + "...";
+      }
+
+      function showError(message) {
+        const errorElement = document.getElementById("errorMessage");
+        errorElement.textContent = message;
+        errorElement.style.display = "block";
+        hideLoading();
+        hidePosts();
+        hidePagination();
+        hideNoPosts();
+      }
+
+      function hideError() {
+        document.getElementById("errorMessage").style.display = "none";
+      }
+
+      function showLoading() {
+        document.getElementById("loadingMessage").style.display = "block";
+        hidePosts();
+        hidePagination();
+        hideNoPosts();
+        hideError();
+      }
+
+      function hideLoading() {
+        document.getElementById("loadingMessage").style.display = "none";
+      }
+
+      function showPosts() {
+        document.getElementById("postsContainer").style.display = "grid";
+      }
+
+      function hidePosts() {
+        document.getElementById("postsContainer").style.display = "none";
+      }
+
+      function showPagination() {
+        document.getElementById("pagination").style.display = "flex";
+      }
+
+      function hidePagination() {
+        document.getElementById("pagination").style.display = "none";
+      }
+
+      function showNoPosts() {
+        document.getElementById("noPostsMessage").style.display = "block";
+      }
+
+      function hideNoPosts() {
+        document.getElementById("noPostsMessage").style.display = "none";
+      }
+
+      // Initialize page
+      document.addEventListener("DOMContentLoaded", () => {
+        const urlParams = new URLSearchParams(window.location.search);
+        currentCategoryId = urlParams.get("id");
+        currentCategoryName = urlParams.get("name");
+
+        if (!currentCategoryId) {
+          showError("Category ID not provided");
+          return;
+        }
+
+        // Update page title
+        if (currentCategoryName) {
+          const decodedName = decodeURIComponent(currentCategoryName);
+          document.getElementById(
+            "categoryTitle"
+          ).textContent = `Posts in "${decodedName}"`;
+          document.title = `${decodedName} - Mini Blog`;
+        }
+
+        loadCategoryPosts(currentCategoryId);
+        loadCategoryStats(currentCategoryId);
+      });
+
+      async function loadCategoryPosts(categoryId, page = 1) {
+        showLoading();
+        currentPage = page;
+
+        try {
+          // First verify the category exists
+          const categoryResponse = await fetch(
+            `${API_URL}/categories/${categoryId}`
+          );
+          if (!categoryResponse.ok) {
+            if (categoryResponse.status === 404) {
+              throw new Error("Category not found");
+            }
+            throw new Error("Failed to verify category");
+          }
+
+          const categoryData = await categoryResponse.json();
+          if (!categoryData.category) {
+            throw new Error("Category not found");
+          }
+
+          // Load posts for this category with pagination
+          const postsResponse = await fetch(
+            `${API_URL}/posts?category=${categoryId}&page=${page}&limit=6`
+          );
+
+          if (!postsResponse.ok) {
+            throw new Error(`HTTP error! status: ${postsResponse.status}`);
+          }
+
+          const postsData = await postsResponse.json();
+
+          if (!postsData.posts || postsData.posts.length === 0) {
+            showNoPosts();
+            hidePagination();
+          } else {
+            displayPosts(postsData.posts);
+            displayPagination(postsData.pagination);
+            showPosts();
+          }
+
+          hideLoading();
+          hideError();
+        } catch (error) {
+          hideLoading();
+          showError(`Error loading posts: ${error.message}`);
+          console.error("Error loading category posts:", error);
+        }
+      }
+
+      async function loadCategoryStats(categoryId) {
+        try {
+          const response = await fetch(
+            `${API_URL}/categories/${categoryId}/stats`
+          );
+          if (response.ok) {
+            const data = await response.json();
+            displayCategoryStats(data.statistics);
+          }
+        } catch (error) {
+          console.error("Error loading category stats:", error);
+        }
+      }
+
+      function displayCategoryStats(stats) {
+        const statsElement = document.getElementById("categoryStats");
+        if (stats) {
+          statsElement.innerHTML = `
+            <div class="stats-grid">
+              <div class="stat-item">
+                <span class="stat-number">${stats.post_count || 0}</span>
+                <span class="stat-label">Posts</span>
+              </div>
+              <div class="stat-item">
+                <span class="stat-number">${stats.unique_authors || 0}</span>
+                <span class="stat-label">Authors</span>
+              </div>
+              <div class="stat-item">
+                <span class="stat-number">${stats.total_comments || 0}</span>
+                <span class="stat-label">Comments</span>
+              </div>
+              ${
+                stats.first_post_date
+                  ? `
+              <div class="stat-item">
+                <span class="stat-label">First Post</span>
+                <span class="stat-date">${formatDate(
+                  stats.first_post_date
+                )}</span>
+              </div>
+              `
+                  : ""
+              }
+            </div>
+          `;
+        }
+      }
+
+      function displayPosts(posts) {
+        const container = document.getElementById("postsContainer");
+        container.innerHTML = posts
+          .map(
+            (post) => `
+              <article class="post-card">
+                <h3><a href="post.html?id=${post.id}">${escapeHtml(
+              post.title
+            )}</a></h3>
+                <div class="post-meta">
+                  <span class="author">By ${escapeHtml(post.author)}</span>
+                  ${
+                    post.category_name
+                      ? `<span class="category">${escapeHtml(
+                          post.category_name
+                        )}</span>`
+                      : ""
+                  }
+                  <span class="date">${formatDate(post.created_at)}</span>
+                </div>
+                <p class="post-excerpt">${truncateText(post.content, 150)}</p>
+                <div class="post-actions">
+                  <a href="post.html?id=${
+                    post.id
+                  }" class="btn-link">Read More →</a>
+                  <span class="comment-count">💬 ${
+                    post.comment_count || 0
+                  }</span>
+                </div>
+              </article>
+            `
+          )
+          .join("");
+      }
+
+      function displayPagination(pagination) {
+        const paginationContainer = document.getElementById("pagination");
+        if (!pagination || pagination.pages <= 1) {
+          hidePagination();
+          return;
+        }
+
+        let html = "";
+
+        // Previous button
+        if (pagination.page > 1) {
+          html += `<button class="pagination-btn" onclick="loadCategoryPosts('${currentCategoryId}', ${
+            pagination.page - 1
+          })">← Previous</button>`;
+        }
+
+        // Page numbers
+        const maxVisiblePages = 5;
+        let startPage = Math.max(
+          1,
+          pagination.page - Math.floor(maxVisiblePages / 2)
+        );
+        let endPage = Math.min(
+          pagination.pages,
+          startPage + maxVisiblePages - 1
+        );
+
+        // Adjust start page if we're near the end
+        if (endPage - startPage + 1 < maxVisiblePages) {
+          startPage = Math.max(1, endPage - maxVisiblePages + 1);
+        }
+
+        // First page and ellipsis
+        if (startPage > 1) {
+          html += `<button class="pagination-btn" onclick="loadCategoryPosts('${currentCategoryId}', 1)">1</button>`;
+          if (startPage > 2) {
+            html += '<span class="pagination-ellipsis">...</span>';
+          }
+        }
+
+        // Page numbers
+        for (let i = startPage; i <= endPage; i++) {
+          if (i === pagination.page) {
+            html += `<span class="pagination-current">${i}</span>`;
+          } else {
+            html += `<button class="pagination-btn" onclick="loadCategoryPosts('${currentCategoryId}', ${i})">${i}</button>`;
+          }
+        }
+
+        // Last page and ellipsis
+        if (endPage < pagination.pages) {
+          if (endPage < pagination.pages - 1) {
+            html += '<span class="pagination-ellipsis">...</span>';
+          }
+          html += `<button class="pagination-btn" onclick="loadCategoryPosts('${currentCategoryId}', ${pagination.pages})">${pagination.pages}</button>`;
+        }
+
+        // Next button
+        if (pagination.page < pagination.pages) {
+          html += `<button class="pagination-btn" onclick="loadCategoryPosts('${currentCategoryId}', ${
+            pagination.page + 1
+          })">Next →</button>`;
+        }
+
+        paginationContainer.innerHTML = html;
+        showPagination();
+      }
+
+      // Function to load category posts from other pages
+      function loadCategoryPosts(categoryId, page = 1) {
+        showLoading();
+        currentPage = page;
+
+        fetch(`${API_URL}/posts?category=${categoryId}&page=${page}&limit=6`)
+          .then((response) => {
+            if (!response.ok) throw new Error("Failed to load posts");
+            return response.json();
+          })
+          .then((data) => {
+            if (!data.posts || data.posts.length === 0) {
+              showNoPosts();
+              hidePagination();
+            } else {
+              displayPosts(data.posts);
+              displayPagination(data.pagination);
+              showPosts();
+            }
+            hideLoading();
+            hideError();
+
+            // Scroll to top of posts
+            document.getElementById("postsContainer").scrollIntoView({
+              behavior: "smooth",
+              block: "start",
+            });
+          })
+          .catch((error) => {
+            hideLoading();
+            showError(`Error loading posts: ${error.message}`);
+            console.error("Error loading category posts:", error);
+          });
+      }
+    </script>
+  </body>
+</html>

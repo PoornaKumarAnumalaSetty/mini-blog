@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Mini Blog - Home</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <header>
+      <div class="container">
+        <h1>📝 Mini Blog</h1>
+        <nav>
+          <a href="index.html" class="active">Home</a>
+          <a href="categories.html">Categories</a>
+          <button id="newPostBtn" class="btn-primary">New Post</button>
+        </nav>
+      </div>
+    </header>
+
+    <main class="container">
+      <!-- Category Filter -->
+      <section class="filter-section">
+        <h2>Filter by Category</h2>
+        <div class="category-filters" id="categoryFilters">
+          <button class="category-btn active" data-category="all">
+            All Posts
+          </button>
+        </div>
+        <button id="manageCategoriesBtn" class="btn-secondary">
+          Manage Categories
+        </button>
+      </section>
+
+      <!-- Posts Grid -->
+      <section class="posts-section">
+        <h2>Latest Posts</h2>
+        <div id="loadingMessage" class="loading">Loading posts...</div>
+        <div id="errorMessage" class="error" style="display: none"></div>
+        <div id="postsContainer" class="posts-grid"></div>
+        <div id="pagination" class="pagination" style="display: none"></div>
+      </section>
+    </main>
+
+    <!-- New Post Modal -->
+    <div id="postModal" class="modal">
+      <div class="modal-content">
+        <span class="close">&times;</span>
+        <h2 id="modalTitle">Create New Post</h2>
+        <form id="postForm">
+          <input type="hidden" id="postId" />
+          <div class="form-group">
+            <label for="postTitle">Title *</label>
+            <input type="text" id="postTitle" required maxlength="200" />
+            <small class="char-count"
+              ><span id="titleCount">0</span>/200 characters</small
+            >
+          </div>
+          <div class="form-group">
+            <label for="postAuthor">Author *</label>
+            <input type="text" id="postAuthor" required maxlength="100" />
+            <small class="char-count"
+              ><span id="authorCount">0</span>/100 characters</small
+            >
+          </div>
+          <div class="form-group">
+            <label for="postCategory">Category</label>
+            <select id="postCategory">
+              <option value="">No Category</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="postContent">Content *</label>
+            <textarea
+              id="postContent"
+              rows="10"
+              required
+              maxlength="10000"
+            ></textarea>
+            <small class="char-count"
+              ><span id="contentCount">0</span>/10000 characters</small
+            >
+          </div>
+          <div
+            id="formErrors"
+            class="error-messages"
+            style="display: none"
+          ></div>
+          <div class="form-actions">
+            <button type="submit" class="btn-primary" id="submitPostBtn">
+              Save Post
+            </button>
+            <button type="button" class="btn-secondary" id="cancelPostBtn">
+              Cancel
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- Category Management Modal -->
+    <div id="categoryModal" class="modal">
+      <div class="modal-content">
+        <span class="close">&times;</span>
+        <h2>Manage Categories</h2>
+        <form id="categoryForm">
+          <div class="form-group">
+            <label for="categoryName">New Category *</label>
+            <input type="text" id="categoryName" required maxlength="50" />
+            <small class="char-count"
+              ><span id="categoryNameCount">0</span>/50 characters</small
+            >
+          </div>
+          <div
+            id="categoryFormErrors"
+            class="error-messages"
+            style="display: none"
+          ></div>
+          <button type="submit" class="btn-primary">Add Category</button>
+        </form>
+        <div class="category-management">
+          <h3>Existing Categories</h3>
+          <div id="categoryList" class="category-list"></div>
+        </div>
+      </div>
+    </div>
+
+    <footer>
+      <div class="container">
+        <p>&copy; 2024 Mini Blog. All rights reserved.</p>
+      </div>
+    </footer>
+
+    <script src="script.js"></script>
+    <script>
+      // Initialize the page when DOM is loaded
+      document.addEventListener("DOMContentLoaded", () => {
+        console.log('DOM loaded, initializing...');
+        
+        // Load initial data
+        loadPosts();
+        loadCategories();
+        
+        // Set up modal handlers ONCE
+        setupModalHandlers();
+        
+        // Set up New Post button
+        const newPostBtn = document.getElementById("newPostBtn");
+        if (newPostBtn) {
+          newPostBtn.addEventListener("click", (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            console.log('New Post button clicked');
+            openPostModal();
+          });
+        }
+
+        // Set up Manage Categories button
+        const manageCategoriesBtn = document.getElementById("manageCategoriesBtn");
+        if (manageCategoriesBtn) {
+          manageCategoriesBtn.addEventListener("click", (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            openCategoryModal();
+          });
+        }
+
+        // Set up Cancel button
+        const cancelPostBtn = document.getElementById("cancelPostBtn");
+        if (cancelPostBtn) {
+          cancelPostBtn.addEventListener("click", closePostModal);
+        }
+      });
+    </script>
+  </body>
+</html>

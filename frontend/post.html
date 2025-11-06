@@ -1,0 +1,697 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Post - Mini Blog</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <header>
+      <div class="container">
+        <h1>📝 Mini Blog</h1>
+        <nav>
+          <a href="index.html">Home</a>
+          <a href="categories.html">Categories</a>
+          <a href="index.html">← Back to Home</a>
+        </nav>
+      </div>
+    </header>
+
+    <main class="container">
+      <article id="postContainer" class="post-detail">
+        <div class="loading">Loading post...</div>
+      </article>
+
+      <!-- Comments Section -->
+      <section class="comments-section">
+        <div class="comments-header">
+          <h2>Comments</h2>
+          <div id="commentStats" class="comment-stats"></div>
+        </div>
+
+        <!-- Comment Form -->
+        <form id="commentForm" class="comment-form">
+          <div class="form-group">
+            <label for="commentAuthor">Your Name *</label>
+            <input type="text" id="commentAuthor" required maxlength="100" />
+            <small class="char-count"
+              ><span id="commentAuthorCount">0</span>/100 characters</small
+            >
+          </div>
+          <div class="form-group">
+            <label for="commentContent">Comment *</label>
+            <textarea
+              id="commentContent"
+              rows="4"
+              required
+              maxlength="1000"
+            ></textarea>
+            <small class="char-count"
+              ><span id="commentContentCount">0</span>/1000 characters</small
+            >
+          </div>
+          <div
+            id="commentFormErrors"
+            class="error-messages"
+            style="display: none"
+          ></div>
+          <button type="submit" class="btn-primary" id="submitCommentBtn">
+            Post Comment
+          </button>
+        </form>
+
+        <!-- Comments List -->
+        <div id="commentsContainer" class="comments-list">
+          <div class="loading">Loading comments...</div>
+        </div>
+
+        <!-- Comments Pagination -->
+        <div
+          id="commentsPagination"
+          class="pagination"
+          style="display: none"
+        ></div>
+      </section>
+    </main>
+
+    <!-- Edit Post Modal -->
+    <div id="editModal" class="modal">
+      <div class="modal-content">
+        <span class="close">&times;</span>
+        <h2>Edit Post</h2>
+        <form id="editForm">
+          <div class="form-group">
+            <label for="editTitle">Title *</label>
+            <input type="text" id="editTitle" required maxlength="200" />
+            <small class="char-count"
+              ><span id="editTitleCount">0</span>/200 characters</small
+            >
+          </div>
+          <div class="form-group">
+            <label for="editAuthor">Author *</label>
+            <input type="text" id="editAuthor" required maxlength="100" />
+            <small class="char-count"
+              ><span id="editAuthorCount">0</span>/100 characters</small
+            >
+          </div>
+          <div class="form-group">
+            <label for="editCategory">Category</label>
+            <select id="editCategory">
+              <option value="">No Category</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="editContent">Content *</label>
+            <textarea
+              id="editContent"
+              rows="10"
+              required
+              maxlength="10000"
+            ></textarea>
+            <small class="char-count"
+              ><span id="editContentCount">0</span>/10000 characters</small
+            >
+          </div>
+          <div
+            id="editFormErrors"
+            class="error-messages"
+            style="display: none"
+          ></div>
+          <div class="form-actions">
+            <button type="submit" class="btn-primary" id="submitEditBtn">
+              Update Post
+            </button>
+            <button type="button" class="btn-secondary" id="cancelEditBtn">
+              Cancel
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- Notification System -->
+    <div id="notification" class="notification" style="display: none"></div>
+
+    <footer>
+      <div class="container">
+        <p>&copy; 2024 Mini Blog. All rights reserved.</p>
+      </div>
+    </footer>
+
+    <script>
+      // API Configuration
+      const API_URL = "http://localhost:3000/api";
+      let currentPostId = null;
+      let currentCommentPage = 1;
+      const COMMENTS_PER_PAGE = 10;
+
+      // Utility Functions
+      function escapeHtml(text) {
+        const div = document.createElement("div");
+        div.textContent = text;
+        return div.innerHTML;
+      }
+
+      function formatDate(dateString) {
+        const options = {
+          year: "numeric",
+          month: "short",
+          day: "numeric",
+          hour: "2-digit",
+          minute: "2-digit",
+        };
+        return new Date(dateString).toLocaleDateString("en-US", options);
+      }
+
+      function formatContent(content) {
+        // Convert line breaks to paragraphs
+        return content
+          .split("\n\n")
+          .map((paragraph) => {
+            if (paragraph.trim()) {
+              return `<p>${escapeHtml(paragraph)}</p>`;
+            }
+            return "";
+          })
+          .join("");
+      }
+
+      function showNotification(message, type = "success") {
+        const notification = document.getElementById("notification");
+        notification.textContent = message;
+        notification.className = `notification ${type}`;
+        notification.style.display = "block";
+
+        setTimeout(() => {
+          notification.style.display = "none";
+        }, 3000);
+      }
+
+      function showError(elementId, message) {
+        const element = document.getElementById(elementId);
+        element.innerHTML = message;
+        element.style.display = "block";
+      }
+
+      function hideError(elementId) {
+        const element = document.getElementById(elementId);
+        element.style.display = "none";
+      }
+
+      function setLoading(containerId, isLoading) {
+        const container = document.getElementById(containerId);
+        if (isLoading) {
+          container.innerHTML = '<div class="loading">Loading...</div>';
+        }
+      }
+
+      // Initialize page
+      document.addEventListener("DOMContentLoaded", () => {
+        const urlParams = new URLSearchParams(window.location.search);
+        currentPostId = urlParams.get("id");
+
+        if (!currentPostId) {
+          document.getElementById("postContainer").innerHTML =
+            '<p class="error">Post ID not provided</p>';
+          return;
+        }
+
+        loadPost();
+        loadComments();
+        loadCategoriesForEdit();
+        setupEventListeners();
+        setupCharacterCounters();
+      });
+
+      function setupEventListeners() {
+        // Comment form
+        document
+          .getElementById("commentForm")
+          .addEventListener("submit", handleCommentSubmit);
+
+        // Edit form
+        document
+          .getElementById("editForm")
+          .addEventListener("submit", handleEditSubmit);
+        document
+          .getElementById("cancelEditBtn")
+          .addEventListener("click", closeEditModal);
+
+        // Modal close
+        document.querySelectorAll(".close").forEach((btn) => {
+          btn.addEventListener("click", function () {
+            this.closest(".modal").style.display = "none";
+            resetForms();
+          });
+        });
+
+        window.addEventListener("click", (e) => {
+          if (e.target.classList.contains("modal")) {
+            e.target.style.display = "none";
+            resetForms();
+          }
+        });
+      }
+
+      function setupCharacterCounters() {
+        // Comment form counters
+        document
+          .getElementById("commentAuthor")
+          .addEventListener("input", function () {
+            document.getElementById("commentAuthorCount").textContent =
+              this.value.length;
+          });
+
+        document
+          .getElementById("commentContent")
+          .addEventListener("input", function () {
+            document.getElementById("commentContentCount").textContent =
+              this.value.length;
+          });
+
+        // Edit form counters
+        document
+          .getElementById("editTitle")
+          .addEventListener("input", function () {
+            document.getElementById("editTitleCount").textContent =
+              this.value.length;
+          });
+
+        document
+          .getElementById("editAuthor")
+          .addEventListener("input", function () {
+            document.getElementById("editAuthorCount").textContent =
+              this.value.length;
+          });
+
+        document
+          .getElementById("editContent")
+          .addEventListener("input", function () {
+            document.getElementById("editContentCount").textContent =
+              this.value.length;
+          });
+      }
+
+      function resetForms() {
+        hideError("commentFormErrors");
+        hideError("editFormErrors");
+        document.getElementById("commentForm").reset();
+      }
+
+      async function loadPost() {
+        setLoading("postContainer", true);
+
+        try {
+          const response = await fetch(`${API_URL}/posts/${currentPostId}`);
+
+          if (!response.ok) {
+            if (response.status === 404) {
+              throw new Error("Post not found");
+            }
+            throw new Error(`HTTP error! status: ${response.status}`);
+          }
+
+          const data = await response.json();
+
+          if (!data.post) {
+            document.getElementById("postContainer").innerHTML =
+              '<p class="error">Post not found</p>';
+            return;
+          }
+
+          displayPost(data.post);
+          updateCommentStats();
+        } catch (error) {
+          document.getElementById(
+            "postContainer"
+          ).innerHTML = `<p class="error">Error loading post: ${error.message}</p>`;
+          console.error("Error loading post:", error);
+        }
+      }
+
+      function displayPost(post) {
+        const container = document.getElementById("postContainer");
+        container.innerHTML = `
+          <div class="post-header">
+            <h1>${escapeHtml(post.title)}</h1>
+            <div class="post-meta">
+              <span class="author">By ${escapeHtml(post.author)}</span>
+              ${
+                post.category_name
+                  ? `<span class="category">${escapeHtml(
+                      post.category_name
+                    )}</span>`
+                  : ""
+              }
+              <span class="date">${formatDate(post.created_at)}</span>
+              ${
+                post.updated_at !== post.created_at
+                  ? `<span class="updated">Updated ${formatDate(
+                      post.updated_at
+                    )}</span>`
+                  : ""
+              }
+            </div>
+          </div>
+          <div class="post-content">
+            ${formatContent(post.content)}
+          </div>
+          <div class="post-actions">
+            <button onclick="openEditModal()" class="btn-secondary">Edit Post</button>
+            <button onclick="deletePost()" class="btn-danger">Delete Post</button>
+          </div>
+        `;
+      }
+
+      async function updateCommentStats() {
+        try {
+          const response = await fetch(
+            `${API_URL}/comments/post/${currentPostId}/count`
+          );
+          if (response.ok) {
+            const data = await response.json();
+            document.getElementById("commentStats").innerHTML = `<span>${
+              data.count
+            } comment${data.count !== 1 ? "s" : ""}</span>`;
+          }
+        } catch (error) {
+          console.error("Error loading comment count:", error);
+        }
+      }
+
+      async function loadComments(page = 1) {
+        currentCommentPage = page;
+        setLoading("commentsContainer", true);
+
+        try {
+          const response = await fetch(
+            `${API_URL}/comments/post/${currentPostId}?page=${page}&limit=${COMMENTS_PER_PAGE}`
+          );
+
+          if (!response.ok) throw new Error("Failed to load comments");
+
+          const data = await response.json();
+
+          if (!data.comments || data.comments.length === 0) {
+            document.getElementById("commentsContainer").innerHTML =
+              '<p class="no-comments">No comments yet. Be the first to comment!</p>';
+            document.getElementById("commentsPagination").style.display =
+              "none";
+          } else {
+            displayComments(data.comments);
+            displayCommentsPagination(data.pagination);
+          }
+        } catch (error) {
+          document.getElementById("commentsContainer").innerHTML =
+            '<p class="error">Error loading comments</p>';
+          console.error("Error loading comments:", error);
+        }
+      }
+
+      function displayComments(comments) {
+        const container = document.getElementById("commentsContainer");
+        container.innerHTML = comments
+          .map(
+            (comment) => `
+              <div class="comment" id="comment-${comment.id}">
+                <div class="comment-header">
+                  <strong>${escapeHtml(comment.author)}</strong>
+                  <span class="comment-date">${formatDate(
+                    comment.created_at
+                  )}</span>
+                </div>
+                <p class="comment-content">${escapeHtml(comment.content)}</p>
+                <div class="comment-actions">
+                  <button onclick="deleteComment(${
+                    comment.id
+                  })" class="btn-link-danger">
+                    Delete
+                  </button>
+                </div>
+              </div>
+            `
+          )
+          .join("");
+      }
+
+      function displayCommentsPagination(pagination) {
+        const container = document.getElementById("commentsPagination");
+        if (pagination.pages <= 1) {
+          container.style.display = "none";
+          return;
+        }
+
+        let html = "";
+
+        if (pagination.page > 1) {
+          html += `<button class="pagination-btn" onclick="loadComments(${
+            pagination.page - 1
+          })">← Previous</button>`;
+        }
+
+        for (let i = 1; i <= pagination.pages; i++) {
+          if (i === pagination.page) {
+            html += `<span class="pagination-current">${i}</span>`;
+          } else {
+            html += `<button class="pagination-btn" onclick="loadComments(${i})">${i}</button>`;
+          }
+        }
+
+        if (pagination.page < pagination.pages) {
+          html += `<button class="pagination-btn" onclick="loadComments(${
+            pagination.page + 1
+          })">Next →</button>`;
+        }
+
+        container.innerHTML = html;
+        container.style.display = "flex";
+      }
+
+      async function handleCommentSubmit(e) {
+        e.preventDefault();
+        console.log('Comment form submitted');
+
+        const submitBtn = document.getElementById("submitCommentBtn");
+        const originalText = submitBtn.textContent;
+        submitBtn.textContent = "Posting...";
+        submitBtn.disabled = true;
+
+        const author = document.getElementById("commentAuthor").value.trim();
+        const content = document.getElementById("commentContent").value.trim();
+        
+        console.log('Comment data:', { post_id: currentPostId, author, content });
+
+        try {
+          const response = await fetch(`${API_URL}/comments`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              post_id: parseInt(currentPostId),
+              author,
+              content,
+            }),
+          });
+
+          const data = await response.json();
+
+          if (response.ok) {
+            document.getElementById("commentForm").reset();
+            loadComments();
+            updateCommentStats();
+            showNotification("Comment posted successfully!");
+            hideError("commentFormErrors");
+          } else {
+            if (data.errors) {
+              showError(
+                "commentFormErrors",
+                data.errors.map((error) => `<p>${error}</p>`).join("")
+              );
+            } else {
+              showError(
+                "commentFormErrors",
+                `<p>${data.error || "Error posting comment"}</p>`
+              );
+            }
+          }
+        } catch (error) {
+          showError(
+            "commentFormErrors",
+            "<p>Network error. Please try again.</p>"
+          );
+          console.error("Error posting comment:", error);
+        } finally {
+          submitBtn.textContent = originalText;
+          submitBtn.disabled = false;
+        }
+      }
+
+      async function deleteComment(commentId) {
+        if (!confirm("Are you sure you want to delete this comment?")) return;
+
+        try {
+          const response = await fetch(`${API_URL}/comments/${commentId}`, {
+            method: "DELETE",
+          });
+
+          if (response.ok) {
+            // Remove comment from UI immediately
+            const commentElement = document.getElementById(
+              `comment-${commentId}`
+            );
+            if (commentElement) {
+              commentElement.style.opacity = "0";
+              setTimeout(() => commentElement.remove(), 300);
+            }
+            loadComments(currentCommentPage);
+            updateCommentStats();
+            showNotification("Comment deleted successfully!");
+          } else {
+            const data = await response.json();
+            alert(data.error || "Error deleting comment");
+          }
+        } catch (error) {
+          console.error("Error deleting comment:", error);
+          alert("Error deleting comment");
+        }
+      }
+
+      // Edit Modal Functions
+      function openEditModal() {
+        const modal = document.getElementById('editModal');
+        modal.style.display = 'block';
+        
+        // Load current post data into edit form
+        loadPostDataIntoEditForm();
+        loadCategoriesForEdit();
+      }
+
+      function closeEditModal() {
+        document.getElementById('editModal').style.display = 'none';
+        resetForms();
+      }
+
+      async function loadPostDataIntoEditForm() {
+        try {
+          const response = await fetch(`${API_URL}/posts/${currentPostId}`);
+          const data = await response.json();
+          
+          if (data.post) {
+            const post = data.post;
+            document.getElementById('editTitle').value = post.title || '';
+            document.getElementById('editAuthor').value = post.author || '';
+            document.getElementById('editCategory').value = post.category_id || '';
+            document.getElementById('editContent').value = post.content || '';
+            
+            // Update character counters
+            document.getElementById('editTitleCount').textContent = (post.title || '').length;
+            document.getElementById('editAuthorCount').textContent = (post.author || '').length;
+            document.getElementById('editContentCount').textContent = (post.content || '').length;
+          }
+        } catch (error) {
+          console.error('Error loading post data for edit:', error);
+        }
+      }
+
+      async function loadCategoriesForEdit() {
+        try {
+          const response = await fetch(`${API_URL}/categories`);
+          const data = await response.json();
+          
+          const select = document.getElementById('editCategory');
+          select.innerHTML = '<option value="">No Category</option>' +
+            data.categories.map(cat => 
+              `<option value="${cat.id}">${escapeHtml(cat.name)}</option>`
+            ).join('');
+        } catch (error) {
+          console.error('Error loading categories for edit:', error);
+        }
+      }
+
+      async function handleEditSubmit(e) {
+        e.preventDefault();
+        
+        const submitBtn = document.getElementById('submitEditBtn');
+        const originalText = submitBtn.textContent;
+        submitBtn.textContent = 'Updating...';
+        submitBtn.disabled = true;
+        
+        const title = document.getElementById('editTitle').value.trim();
+        const author = document.getElementById('editAuthor').value.trim();
+        const editCategoryValue = document.getElementById('editCategory').value;
+        const category_id = editCategoryValue ? parseInt(editCategoryValue, 10) : null;
+        const content = document.getElementById('editContent').value.trim();
+        
+        const postData = {
+          title,
+          author,
+          category_id,
+          content
+        };
+        
+        try {
+          const response = await fetch(`${API_URL}/posts/${currentPostId}`, {
+            method: 'PUT',
+            headers: {
+              'Content-Type': 'application/json'
+            },
+            body: JSON.stringify(postData)
+          });
+          
+          const data = await response.json();
+          
+          if (response.ok) {
+            closeEditModal();
+            loadPost(); // Reload the post to show updated content
+            showNotification('Post updated successfully!');
+            hideError('editFormErrors');
+          } else {
+            if (data.errors) {
+              showError('editFormErrors', data.errors.map(error => `<p>${error}</p>`).join(''));
+            } else {
+              showError('editFormErrors', `<p>${data.error || 'Error updating post'}</p>`);
+            }
+          }
+        } catch (error) {
+          console.error('Error updating post:', error);
+          showError('editFormErrors', '<p>Network error. Please try again.</p>');
+        } finally {
+          submitBtn.textContent = originalText;
+          submitBtn.disabled = false;
+        }
+      }
+
+      async function deletePost() {
+        if (!confirm('Are you sure you want to delete this post? This action cannot be undone.')) {
+          return;
+        }
+        
+        try {
+          const response = await fetch(`${API_URL}/posts/${currentPostId}`, {
+            method: 'DELETE'
+          });
+          
+          if (response.ok) {
+            showNotification('Post deleted successfully!');
+            // Redirect to home page after a short delay
+            setTimeout(() => {
+              window.location.href = 'index.html';
+            }, 2000);
+          } else {
+            const data = await response.json();
+            alert(data.error || 'Error deleting post');
+          }
+        } catch (error) {
+          console.error('Error deleting post:', error);
+          alert('Error deleting post');
+        }
+      }
+
+      // Make functions globally available
+      window.openEditModal = openEditModal;
+      window.deletePost = deletePost;
+      window.deleteComment = deleteComment;
+      window.loadComments = loadComments;
+    </script>
+  </body>
+</html>

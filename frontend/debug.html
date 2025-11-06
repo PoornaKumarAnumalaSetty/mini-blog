@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Debug Posts Loading</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="container">
+        <h1>Debug Posts Loading</h1>
+        <button id="testLoadPosts" class="btn-primary">Test Load Posts</button>
+        <button id="testLoadCategories" class="btn-secondary">Test Load Categories</button>
+        
+        <div id="loadingMessage" class="loading" style="display: none;">Loading posts...</div>
+        <div id="errorMessage" class="error" style="display: none;"></div>
+        <div id="postsContainer" class="posts-grid"></div>
+        <div id="categoryFilters"></div>
+        <select id="postCategory"></select>
+        <div id="categoryList"></div>
+    </div>
+
+    <script src="script.js"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            console.log('Debug page loaded');
+            
+            document.getElementById('testLoadPosts').addEventListener('click', async () => {
+                console.log('Testing loadPosts...');
+                try {
+                    await loadPosts();
+                    console.log('loadPosts completed successfully');
+                } catch (error) {
+                    console.error('loadPosts failed:', error);
+                }
+            });
+            
+            document.getElementById('testLoadCategories').addEventListener('click', async () => {
+                console.log('Testing loadCategories...');
+                try {
+                    await loadCategories();
+                    console.log('loadCategories completed successfully');
+                } catch (error) {
+                    console.error('loadCategories failed:', error);
+                }
+            });
+            
+            // Test API directly
+            console.log('Testing API directly...');
+            fetch('http://localhost:3000/api/posts')
+                .then(response => response.json())
+                .then(data => {
+                    console.log('API test successful:', data);
+                })
+                .catch(error => {
+                    console.error('API test failed:', error);
+                });
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Modal Test</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="container">
+        <h1>Modal Test</h1>
+        <button id="testNewPost" class="btn-primary">Test New Post Modal</button>
+        <button id="testCategories" class="btn-secondary">Test Categories Modal</button>
+    </div>
+
+    <!-- New Post Modal -->
+    <div id="postModal" class="modal">
+        <div class="modal-content">
+            <span class="close">&times;</span>
+            <h2 id="modalTitle">Create New Post</h2>
+            <form id="postForm">
+                <input type="hidden" id="postId" />
+                <div class="form-group">
+                    <label for="postTitle">Title *</label>
+                    <input type="text" id="postTitle" required maxlength="200" />
+                    <small class="char-count"><span id="titleCount">0</span>/200 characters</small>
+                </div>
+                <div class="form-group">
+                    <label for="postAuthor">Author *</label>
+                    <input type="text" id="postAuthor" required maxlength="100" />
+                    <small class="char-count"><span id="authorCount">0</span>/100 characters</small>
+                </div>
+                <div class="form-group">
+                    <label for="postCategory">Category</label>
+                    <select id="postCategory">
+                        <option value="">No Category</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="postContent">Content *</label>
+                    <textarea id="postContent" rows="10" required maxlength="10000"></textarea>
+                    <small class="char-count"><span id="contentCount">0</span>/10000 characters</small>
+                </div>
+                <div id="formErrors" class="error-messages" style="display: none"></div>
+                <div class="form-actions">
+                    <button type="submit" class="btn-primary" id="submitPostBtn">Save Post</button>
+                    <button type="button" class="btn-secondary" id="cancelPostBtn">Cancel</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Category Management Modal -->
+    <div id="categoryModal" class="modal">
+        <div class="modal-content">
+            <span class="close">&times;</span>
+            <h2>Manage Categories</h2>
+            <form id="categoryForm">
+                <div class="form-group">
+                    <label for="categoryName">New Category *</label>
+                    <input type="text" id="categoryName" required maxlength="50" />
+                    <small class="char-count"><span id="categoryNameCount">0</span>/50 characters</small>
+                </div>
+                <div id="categoryFormErrors" class="error-messages" style="display: none"></div>
+                <button type="submit" class="btn-primary">Add Category</button>
+            </form>
+            <div class="category-management">
+                <h3>Existing Categories</h3>
+                <div id="categoryList" class="category-list"></div>
+            </div>
+        </div>
+    </div>
+
+    <script src="script.js"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            console.log('Modal test page loaded');
+
+            // Test New Post button
+            document.getElementById('testNewPost').addEventListener('click', (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                console.log('Test New Post button clicked');
+                openPostModal();
+            });
+
+            // Test Categories button
+            document.getElementById('testCategories').addEventListener('click', (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                console.log('Test Categories button clicked');
+                openCategoryModal();
+            });
+
+            // Cancel button handler
+            document.getElementById('cancelPostBtn').addEventListener('click', () => {
+                closePostModal();
+            });
+        });
+    </script>
+</body>
+</html>

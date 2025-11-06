@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Test Modal</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="container">
+        <h1>Modal Test</h1>
+        <button id="testBtn" class="btn-primary">Test New Post Modal</button>
+    </div>
+
+    <!-- New Post Modal -->
+    <div id="postModal" class="modal">
+        <div class="modal-content">
+            <span class="close">&times;</span>
+            <h2 id="modalTitle">Create New Post</h2>
+            <form id="postForm">
+                <div class="form-group">
+                    <label for="postTitle">Title *</label>
+                    <input type="text" id="postTitle" required maxlength="200" />
+                </div>
+                <div class="form-group">
+                    <label for="postAuthor">Author *</label>
+                    <input type="text" id="postAuthor" required maxlength="100" />
+                </div>
+                <div class="form-actions">
+                    <button type="submit" class="btn-primary">Save Post</button>
+                    <button type="button" class="btn-secondary" onclick="closeModal()">Cancel</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        function openModal() {
+            console.log('Opening modal...');
+            const modal = document.getElementById('postModal');
+            modal.style.display = 'block';
+            console.log('Modal opened');
+        }
+
+        function closeModal() {
+            console.log('Closing modal...');
+            const modal = document.getElementById('postModal');
+            modal.style.display = 'none';
+            console.log('Modal closed');
+        }
+
+        // Set up event listeners
+        document.addEventListener('DOMContentLoaded', () => {
+            const testBtn = document.getElementById('testBtn');
+            testBtn.addEventListener('click', (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                console.log('Test button clicked');
+                openModal();
+            });
+
+            // Close modal on backdrop click
+            const modal = document.getElementById('postModal');
+            modal.addEventListener('click', (e) => {
+                if (e.target === modal) {
+                    closeModal();
+                }
+            });
+
+            // Prevent modal content clicks from closing modal
+            const modalContent = modal.querySelector('.modal-content');
+            modalContent.addEventListener('click', (e) => {
+                e.stopPropagation();
+            });
+
+            // Close button
+            const closeBtn = modal.querySelector('.close');
+            closeBtn.addEventListener('click', closeModal);
+        });
+    </script>
+</body>
+</html>

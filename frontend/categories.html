@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Categories - Mini Blog</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <header>
+      <div class="container">
+        <h1>📝 Mini Blog</h1>
+        <nav>
+          <a href="index.html">Home</a>
+          <a href="categories.html" class="active">Categories</a>
+          <button id="newPostBtn" class="btn-primary">New Post</button>
+        </nav>
+      </div>
+    </header>
+
+    <main class="container">
+      <section class="categories-page">
+        <div class="page-header">
+          <h1>Browse by Category</h1>
+          <p>Explore posts organized by different topics and themes.</p>
+        </div>
+
+        <div id="loadingMessage" class="loading">Loading categories...</div>
+        <div id="errorMessage" class="error" style="display: none"></div>
+
+        <div id="categoriesContainer" class="categories-grid" style="display: none"></div>
+
+        <div id="noCategoriesMessage" class="no-posts" style="display: none">
+          <p>No categories found.</p>
+          <a href="index.html" class="btn-primary">Browse All Posts</a>
+        </div>
+      </section>
+    </main>
+
+    <!-- New Post Modal (same as index.html) -->
+    <div id="postModal" class="modal">
+      <div class="modal-content">
+        <span class="close">&times;</span>
+        <h2 id="modalTitle">Create New Post</h2>
+        <form id="postForm">
+          <input type="hidden" id="postId" />
+          <div class="form-group">
+            <label for="postTitle">Title *</label>
+            <input type="text" id="postTitle" required maxlength="200" />
+            <small class="char-count"><span id="titleCount">0</span>/200 characters</small>
+          </div>
+          <div class="form-group">
+            <label for="postAuthor">Author *</label>
+            <input type="text" id="postAuthor" required maxlength="100" />
+            <small class="char-count"><span id="authorCount">0</span>/100 characters</small>
+          </div>
+          <div class="form-group">
+            <label for="postCategory">Category</label>
+            <select id="postCategory">
+              <option value="">No Category</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="postContent">Content *</label>
+            <textarea id="postContent" rows="10" required maxlength="10000"></textarea>
+            <small class="char-count"><span id="contentCount">0</span>/10000 characters</small>
+          </div>
+          <div id="formErrors" class="error-messages" style="display: none"></div>
+          <div class="form-actions">
+            <button type="submit" class="btn-primary" id="submitPostBtn">Save Post</button>
+            <button type="button" class="btn-secondary" id="cancelPostBtn">Cancel</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <footer>
+      <div class="container">
+        <p>&copy; 2024 Mini Blog. All rights reserved.</p>
+      </div>
+    </footer>
+
+    <script>
+      // API Configuration
+      const API_URL = "http://localhost:3000/api";
+
+      // Utility Functions
+      function escapeHtml(text) {
+        if (!text) return '';
+        const div = document.createElement("div");
+        div.textContent = text;
+        return div.innerHTML;
+      }
+
+      function formatDate(dateString) {
+        const options = {
+          year: "numeric",
+          month: "short",
+          day: "numeric",
+        };
+        return new Date(dateString).toLocaleDateString("en-US", options);
+      }
+
+      function showError(message) {
+        const errorElement = document.getElementById("errorMessage");
+        errorElement.textContent = message;
+        errorElement.style.display = "block";
+        hideLoading();
+        hideCategories();
+        hideNoCategories();
+      }
+
+      function hideError() {
+        document.getElementById("errorMessage").style.display = "none";
+      }
+
+      function showLoading() {
+        document.getElementById("loadingMessage").style.display = "block";
+        hideCategories();
+        hideNoCategories();
+        hideError();
+      }
+
+      function hideLoading() {
+        document.getElementById("loadingMessage").style.display = "none";
+      }
+
+      function showCategories() {
+        document.getElementById("categoriesContainer").style.display = "grid";
+      }
+
+      function hideCategories() {
+        document.getElementById("categoriesContainer").style.display = "none";
+      }
+
+      function showNoCategories() {
+        document.getElementById("noCategoriesMessage").style.display = "block";
+      }
+
+      function hideNoCategories() {
+        document.getElementById("noCategoriesMessage").style.display = "none";
+      }
+
+      // Initialize page
+      document.addEventListener("DOMContentLoaded", () => {
+        loadCategories();
+        setupNewPostModal();
+      });
+
+      async function loadCategories() {
+        showLoading();
+
+        try {
+          const response = await fetch(`${API_URL}/categories`);
+          if (!response.ok) {
+            throw new Error(`HTTP error! status: ${response.status}`);
+          }
+
+          const data = await response.json();
+
+          if (!data.categories || data.categories.length === 0) {
+            showNoCategories();
+          } else {
+            displayCategories(data.categories);
+            showCategories();
+          }
+
+          hideLoading();
+          hideError();
+        } catch (error) {
+          hideLoading();
+          showError(`Error loading categories: ${error.message}`);
+          console.error("Error loading categories:", error);
+        }
+      }
+
+      function displayCategories(categories) {
+        const container = document.getElementById("categoriesContainer");
+        container.innerHTML = categories
+          .map(
+            (category) => `
+              <div class="category-card">
+                <div class="category-header">
+                  <h3>
+                    <a href="category.html?id=${category.id}&name=${encodeURIComponent(category.name)}">
+                      ${escapeHtml(category.name)}
+                    </a>
+                  </h3>
+                  <span class="post-count">${category.post_count || 0} post${(category.post_count || 0) !== 1 ? 's' : ''}</span>
+                </div>
+                <div class="category-meta">
+                  ${category.created_at ? `<span class="created-date">Created ${formatDate(category.created_at)}</span>` : ''}
+                </div>
+                <div class="category-actions">
+                  <a href="category.html?id=${category.id}&name=${encodeURIComponent(category.name)}" class="btn-link">
+                    View Posts →
+                  </a>
+                </div>
+              </div>
+            `
+          )
+          .join("");
+      }
+
+      // New Post Modal Functions (simplified version)
+      function setupNewPostModal() {
+        const newPostBtn = document.getElementById("newPostBtn");
+        const modal = document.getElementById("postModal");
+        const closeBtn = modal.querySelector(".close");
+        const cancelBtn = document.getElementById("cancelPostBtn");
+        const form = document.getElementById("postForm");
+
+        newPostBtn.addEventListener("click", () => {
+          modal.style.display = "block";
+          loadCategoriesForSelect();
+        });
+
+        closeBtn.addEventListener("click", () => {
+          modal.style.display = "none";
+          form.reset();
+        });
+
+        cancelBtn.addEventListener("click", () => {
+          modal.style.display = "none";
+          form.reset();
+        });
+
+        window.addEventListener("click", (e) => {
+          if (e.target === modal) {
+            modal.style.display = "none";
+            form.reset();
+          }
+        });
+
+        form.addEventListener("submit", handlePostSubmit);
+        setupCharacterCounters();
+      }
+
+      async function loadCategoriesForSelect() {
+        try {
+          const response = await fetch(`${API_URL}/categories`);
+          const data = await response.json();
+          
+          const select = document.getElementById("postCategory");
+          select.innerHTML = '<option value="">No Category</option>' +
+            data.categories.map(cat => 
+              `<option value="${cat.id}">${escapeHtml(cat.name)}</option>`
+            ).join('');
+        } catch (error) {
+          console.error("Error loading categories for select:", error);
+        }
+      }
+
+      function setupCharacterCounters() {
+        const titleInput = document.getElementById("postTitle");
+        const authorInput = document.getElementById("postAuthor");
+        const contentInput = document.getElementById("postContent");
+
+        titleInput.addEventListener("input", function() {
+          document.getElementById("titleCount").textContent = this.value.length;
+        });
+
+        authorInput.addEventListener("input", function() {
+          document.getElementById("authorCount").textContent = this.value.length;
+        });
+
+        contentInput.addEventListener("input", function() {
+          document.getElementById("contentCount").textContent = this.value.length;
+        });
+      }
+
+      async function handlePostSubmit(e) {
+        e.preventDefault();
+        
+        const submitBtn = document.getElementById("submitPostBtn");
+        const originalText = submitBtn.textContent;
+        submitBtn.textContent = "Saving...";
+        submitBtn.disabled = true;
+        
+        const title = document.getElementById("postTitle").value.trim();
+        const author = document.getElementById("postAuthor").value.trim();
+        const category_id = document.getElementById("postCategory").value;
+        const content = document.getElementById("postContent").value.trim();
+        
+        const postData = {
+          title,
+          author,
+          category_id: category_id || null,
+          content
+        };
+        
+        try {
+          const response = await fetch(`${API_URL}/posts`, {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json"
+            },
+            body: JSON.stringify(postData)
+          });
+          
+          if (!response.ok) {
+            const errorData = await response.json();
+            throw new Error(errorData.error || "Failed to create post");
+          }
+          
+          document.getElementById("postModal").style.display = "none";
+          document.getElementById("postForm").reset();
+          
+          // Show success message
+          showNotification("Post created successfully!");
+          
+          // Refresh categories to update post counts
+          loadCategories();
+          
+        } catch (error) {
+          console.error("Error creating post:", error);
+          const errorContainer = document.getElementById("formErrors");
+          errorContainer.innerHTML = `<p>${error.message}</p>`;
+          errorContainer.style.display = "block";
+        } finally {
+          submitBtn.textContent = originalText;
+          submitBtn.disabled = false;
+        }
+      }
+
+      function showNotification(message, type = 'success') {
+        // Simple notification - you can enhance this
+        alert(message);
+      }
+    </script>
+  </body>
+</html>
