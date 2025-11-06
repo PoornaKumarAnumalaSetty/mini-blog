@@ -1,0 +1,16 @@
+🚀 Server running on http://localhost:3000
+📚 Available endpoints:
+   - API Root: http://localhost:3000/api
+   - Posts: http://localhost:3000/api/posts
+   - Comments: http://localhost:3000/api/comments
+   - Categories: http://localhost:3000/api/categories
+   - Health: http://localhost:3000/health
+   - Frontend: http://localhost:3000/
+✅ Connected to SQLite database
+✅ categories table ready
+✅ posts table ready
+✅ comments table ready
+✅ All database tables initialized
+✅ Database already contains data
+2025-11-05T14:10:20.434Z - GET /health
+2025-11-05T14:11:22.866Z - GET /health
